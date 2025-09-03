@@ -1,0 +1,7 @@
+SJN-210k
+SJN-210k/*
+*.csv
+runs
+runs/*
+nohup*
+*.pth
