@@ -2,12 +2,13 @@ import torch
 import torch.nn as nn
 from torchvision.models import mobilenet_v3_large, MobileNet_V3_Large_Weights, mobilenet_v3_small, MobileNet_V3_Small_Weights
 
-class JerseyOCRMobileNet(nn.Module):
-    def __init__(self, 
-                 pretrained=True, 
-                 dropout=0.1, 
-                 num_len=3, 
-                 num_digit=11, 
+
+class JerseyNetMobileNet(nn.Module):
+    def __init__(self,
+                 pretrained=True,
+                 dropout=0.1,
+                 num_len=3,
+                 num_digit=11,
                  use_small=False):
         super().__init__()
         if use_small:
@@ -25,11 +26,12 @@ class JerseyOCRMobileNet(nn.Module):
             self.pool = nn.AdaptiveAvgPool2d(1)
             feat_dim = 960
 
-        self.feat_bn = nn.BatchNorm1d(feat_dim)  # mobilenet_v3_small last channels
+        # mobilenet_v3_small last channels
+        self.feat_bn = nn.BatchNorm1d(feat_dim)
         self.dropout = nn.Dropout(dropout)
         self.len_head = nn.Linear(feat_dim, num_len)
-        self.d1_head  = nn.Linear(feat_dim, num_digit)
-        self.d2_head  = nn.Linear(feat_dim, num_digit)
+        self.d1_head = nn.Linear(feat_dim, num_digit)
+        self.d2_head = nn.Linear(feat_dim, num_digit)
 
     def forward(self, x):
         # Expect x shape: [B, 3, 256, 192] (H, W) = (256, 192)
@@ -38,7 +40,6 @@ class JerseyOCRMobileNet(nn.Module):
         pooled = self.feat_bn(pooled)
         pooled = self.dropout(pooled)
         len_logits = self.len_head(pooled)
-        d1_logits  = self.d1_head(pooled)
-        d2_logits  = self.d2_head(pooled)
+        d1_logits = self.d1_head(pooled)
+        d2_logits = self.d2_head(pooled)
         return len_logits, d1_logits, d2_logits
-

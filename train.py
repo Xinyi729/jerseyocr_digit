@@ -11,6 +11,7 @@ from eval_epoch import eval_epoch
 
 from digit_ocr_losses import JerseyMultiHeadLoss
 
+
 def train(
         train_pos_img_dir, train_neg_img_dir, train_pos_label_txt,
         valid_pos_img_dir, valid_neg_img_dir, valid_pos_label_txt,
@@ -68,7 +69,8 @@ def train(
             _, len_id_i, _, _ = ds_train[i]
             weights.append(inv_freq[int(len_id_i)])
 
-        sampler = WeightedRandomSampler(weights, num_samples=len(ds_train), replacement=True)
+        sampler = WeightedRandomSampler(
+            weights, num_samples=len(ds_train), replacement=True)
         train_loader = DataLoader(
             ds_train, batch_size=batch_size, sampler=sampler,
             num_workers=workers, pin_memory=True
@@ -83,7 +85,8 @@ def train(
                               num_workers=workers, pin_memory=True)
 
     # --- Model ---
-    model = JerseyNetMobileNet(pretrained=pretrained, dropout=dropout, use_small=use_small).to(device)
+    model = JerseyNetMobileNet(
+        pretrained=pretrained, dropout=dropout, use_small=use_small).to(device)
 
     # --- Load checkpoint (optional) ---
     if pretrained_path is not None:
@@ -113,11 +116,13 @@ def train(
     ).to(device)
 
     # --- Optim & sched ---
-    optim = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
+    optim = torch.optim.AdamW(
+        model.parameters(), lr=lr, weight_decay=weight_decay)
     # Per-epoch cosine (kept identical to your original logic)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(optim, T_max=epochs)
 
-    scaler = torch.cuda.amp.GradScaler(enabled=(device.type == "cuda" and not no_amp))
+    scaler = torch.cuda.amp.GradScaler(
+        enabled=(device.type == "cuda" and not no_amp))
 
     # --- Train ---
     best_acc = 0.0
@@ -137,7 +142,8 @@ def train(
             optim.zero_grad(set_to_none=True)
             with torch.cuda.amp.autocast(enabled=(device.type == "cuda" and not no_amp)):
                 len_logits, d1_logits, d2_logits = model(imgs)
-                loss, comps = loss_fn(len_logits, d1_logits, d2_logits, len_id, d1, d2)
+                loss, comps = loss_fn(
+                    len_logits, d1_logits, d2_logits, len_id, d1, d2)
 
             scaler.scale(loss).backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
@@ -145,15 +151,15 @@ def train(
             scaler.update()
 
             running["loss"] += float(loss.detach())
-            running["len"]  += float(comps["len"])
-            running["d1"]   += float(comps["d1"])
-            running["d2"]   += float(comps["d2"])
+            running["len"] += float(comps["len"])
+            running["d1"] += float(comps["d1"])
+            running["d2"] += float(comps["d2"])
 
             pbar.set_postfix({
                 "loss": f"{running['loss'] / (pbar.n or 1):.4f}",
-                "len":  f"{running['len']  / (pbar.n or 1):.4f}",
-                "d1":   f"{running['d1']   / (pbar.n or 1):.4f}",
-                "d2":   f"{running['d2']   / (pbar.n or 1):.4f}",
+                "len":  f"{running['len'] / (pbar.n or 1):.4f}",
+                "d1":   f"{running['d1'] / (pbar.n or 1):.4f}",
+                "d2":   f"{running['d2'] / (pbar.n or 1):.4f}",
             })
 
         sched.step()
@@ -170,7 +176,8 @@ def train(
         if (epoch % eval_every == 0) or (epoch == epochs):
             model.eval()
             metrics = eval_epoch(model, valid_loader, device)
-            print(f"  val_acc_exact={metrics['acc_exact']:.4f} | val_acc_len={metrics['acc_len']:.4f}")
+            print(
+                f"  val_acc_exact={metrics['acc_exact']:.4f} | val_acc_len={metrics['acc_len']:.4f}")
 
             if metrics["acc_exact"] > best_acc:
                 best_acc = metrics["acc_exact"]
