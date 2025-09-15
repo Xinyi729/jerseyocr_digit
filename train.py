@@ -12,6 +12,14 @@ from eval_epoch import eval_epoch
 from digit_ocr_losses import JerseyMultiHeadLoss
 
 
+def print_memory_usage(batch_num=None):
+    mem = psutil.virtual_memory()
+    used_gb = (mem.total - mem.available) / (1024**3)
+    total_gb = mem.total / (1024**3)
+    prefix = f"[Batch {batch_num}] " if batch_num is not None else ""
+    print(f"{prefix}System RAM used: {used_gb:.2f}/{total_gb:.2f} GB")
+
+
 def train(
         train_pos_img_dir, train_neg_img_dir, train_pos_label_txt,
         valid_pos_img_dir, valid_neg_img_dir, valid_pos_label_txt,
@@ -161,6 +169,10 @@ def train(
                 "d1":   f"{running['d1'] / (pbar.n or 1):.4f}",
                 "d2":   f"{running['d2'] / (pbar.n or 1):.4f}",
             })
+
+            print_memory_usage(batch_num=pbar.n)
+            print(
+                f"  GPU memory allocated: {torch.cuda.memory_allocated()/1024**3:.2f} GB")
 
         sched.step()
 
