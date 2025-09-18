@@ -8,8 +8,8 @@ valid_neg_img_dir = 'SJN-210k/test/test_neg_image'
 valid_pos_label_txt = 'SJN-210k/test/test_pos_label.txt'
 out_dir = "runs/jersey_mbv3_small"
 epochs = 80
-batch_size = 2048
-workers = 64
+batch_size = 1540
+workers = z
 lr = 1e-3
 weight_decay = 1e-4
 dropout = 0.1
@@ -23,6 +23,8 @@ w_d1 = 1.0
 w_d2 = 1.0
 grad_clip = 5.0
 use_small = True
+
+
 
 train(
     train_pos_img_dir, train_neg_img_dir, train_pos_label_txt,

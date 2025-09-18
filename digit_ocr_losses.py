@@ -85,30 +85,30 @@ class JerseyMultiHeadLoss(nn.Module):
 
         total = self.w_len * len_loss + self.w_d1 * d1_loss + self.w_d2 * d2_loss
 
-        # --- Consistency penalty ---
-        len_pred = len_logits.argmax(1)
-        d1_pred = d1_logits.argmax(1)
-        d2_pred = d2_logits.argmax(1)
+        # # --- Consistency penalty ---
+        # len_pred = len_logits.argmax(1)
+        # d1_pred = d1_logits.argmax(1)
+        # d2_pred = d2_logits.argmax(1)
 
-        penalty = torch.zeros(len_pred.size(0), device=device)
+        # penalty = torch.zeros(len_pred.size(0), device=device)
 
-        # len=0 → d1/d2 must be -1 (ignored)
-        mask0 = len_pred == 0
-        penalty[mask0] += ((d1_pred[mask0] != -1) |
-                           (d2_pred[mask0] != -1)).float()
+        # # len=0 → d1/d2 must be -1 (ignored)
+        # mask0 = len_pred == 0
+        # penalty[mask0] += ((d1_pred[mask0] != -1) |
+        #                    (d2_pred[mask0] != -1)).float()
 
-        # len=1 → only one digit present
-        mask1 = len_pred == 1
-        both_present = (d1_pred[mask1] != -1) & (d2_pred[mask1] != -1)
-        both_missing = (d1_pred[mask1] == -1) & (d2_pred[mask1] == -1)
-        penalty[mask1] += (both_present | both_missing).float()
+        # # len=1 → only one digit present
+        # mask1 = len_pred == 1
+        # both_present = (d1_pred[mask1] != -1) & (d2_pred[mask1] != -1)
+        # both_missing = (d1_pred[mask1] == -1) & (d2_pred[mask1] == -1)
+        # penalty[mask1] += (both_present | both_missing).float()
 
-        # len=2 → both digits must be present
-        mask2 = len_pred == 2
-        penalty[mask2] += ((d1_pred[mask2] == -1) |
-                           (d2_pred[mask2] == -1)).float()
+        # # len=2 → both digits must be present
+        # mask2 = len_pred == 2
+        # penalty[mask2] += ((d1_pred[mask2] == -1) |
+        #                    (d2_pred[mask2] == -1)).float()
 
-        total += self.lambda_consistency * penalty.mean()
+        # total += self.lambda_consistency * penalty.mean()
 
         if self.reduction == "sum":
             batch = len_targets.shape[0]

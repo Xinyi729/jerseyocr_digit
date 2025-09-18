@@ -11,6 +11,7 @@ from eval_epoch import eval_epoch
 
 from digit_ocr_losses import JerseyMultiHeadLoss
 
+import psutil
 
 def print_memory_usage(batch_num=None):
     mem = psutil.virtual_memory()
@@ -44,8 +45,8 @@ def train(
       - If len_head_class_weights=True, also applies inverse-frequency class weights on length head loss.
         (You can enable either or both, but using both may over-correct on very imbalanced data.)
     """
-    device = torch.device("cuda")
-    print(f"[device] {device}")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
 
     # --- Datasets ---
     ds_train = SJNDataset(
@@ -208,6 +209,12 @@ def train(
 
 
 if __name__ == "__main__":
+    
+    torch.cuda.empty_cache()
+    print(torch.cuda.memory_summary(device=None, abbreviated=False))
+    print("Using device:", device)
+    print("Allocated GPU memory:", torch.cuda.memory_allocated() / 1024**2, "MiB")
+
     # Example CLI-style call; replace with your paths/args or wrap with argparse.
     train(
         train_pos_img_dir="data/train/pos/images",
@@ -234,3 +241,4 @@ if __name__ == "__main__":
         normalize_active=True,
         len_head_class_weights=False,
     )
+
