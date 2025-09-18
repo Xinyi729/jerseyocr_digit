@@ -9,13 +9,17 @@ valid_pos_label_txt = 'SJN-210k/test/test_pos_label.txt'
 out_dir = "runs/jersey_mbv3_small"
 epochs = 80
 batch_size = 1540
+<<<<<<< HEAD
 workers = z
+=======
+workers = 32
+>>>>>>> 7fbee29827f7fe840f580eb801c32c60f192c8fd
 lr = 1e-3
 weight_decay = 1e-4
 dropout = 0.1
 class_balance = False
-pretrained = True 
-pretrained_path = None #'runs/jersey_mbv3/best_v3.pth'
+pretrained = True
+pretrained_path = None  # 'runs/jersey_mbv3/best_v3.pth'
 no_amp = False
 eval_every = 1
 w_len = 10.0
