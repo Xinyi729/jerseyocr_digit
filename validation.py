@@ -51,3 +51,12 @@ with torch.no_grad():
 
 duration = time() - now
 print(f"[done] {len(ds)} images in {duration:.1f}s, {len(ds)/duration:.1f} img/s")
+
+# delete length
+with torch.no_grad():
+    for imgs, fullpaths, names in tqdm(ds):
+
+        num, conf = helper(imgs)
+
+duration = time() - now
+print(f"[done] {len(ds)} images in {duration:.1f}s, {len(ds)/duration:.1f} img/s")

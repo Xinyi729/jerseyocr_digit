@@ -7,6 +7,7 @@ import os
 from jersey_nets import JerseyNetMobileNet
 
 
+# delete length
 class JOMNHelper:
     def __init__(self,
                  use_small: bool,
@@ -94,49 +95,33 @@ class JOMNHelper:
 
         # normalize the images
         crops = (crops - self.mean) / self.std
-        len_logits, d1_logits, d2_logits = self.model(crops)
+        d1_logits, d2_logits = self.model(crops)
 
         # probabilities + predictions
-        len_probs = torch.softmax(len_logits, dim=1)
         d1_probs = torch.softmax(d1_logits,  dim=1)
         d2_probs = torch.softmax(d2_logits,  dim=1)
 
-        len_pred = len_probs.argmax(dim=1)           # [B]
         d1_pred = d1_probs.argmax(dim=1)
         d2_pred = d2_probs.argmax(dim=1)
 
-        conf_len = len_probs.gather(1, len_pred.unsqueeze(1)).squeeze(1)
         conf_d1 = d1_probs.gather(1,  d1_pred.unsqueeze(1)).squeeze(1)
         conf_d2 = d2_probs.gather(1,  d2_pred.unsqueeze(1)).squeeze(1)
-
-        B = len_pred.size(0)
-        dev = len_pred.device
-        minus_one = torch.full((B,), -1, dtype=torch.int64, device=dev)
-
-        # potential number (ignores predicted length)
+        
+        B = d1_pred.size(0)
+        minus_one = torch.full((B,), -1, dtype=torch.int64, device=d1_pred.device)
         both_blank = (d1_pred == 10) & (d2_pred == 10)
-        one_blank = (d1_pred == 10) ^ (d2_pred == 10)
+        one_blank  = (d1_pred == 10) ^ (d2_pred == 10)
         take_other = torch.where(d1_pred == 10, d2_pred, d1_pred)
-        pot = torch.where(
-            both_blank, minus_one,
-            torch.where(one_blank, take_other, d1_pred * 10 + d2_pred)
-        )
 
-        # final number based on predicted length
-        num = minus_one.clone()
-        single = torch.where(d1_pred == 10, minus_one, d1_pred)
-        num = torch.where(len_pred == 1, single, num)
-        two = torch.where(
-            both_blank, minus_one,
-            torch.where(one_blank, take_other, d1_pred * 10 + d2_pred)
-        )
-        num = torch.where(len_pred == 2, two, num)
+        num = torch.where(both_blank, minus_one,
+                  torch.where(one_blank, take_other, d1_pred * 10 + d2_pred))
+
+
+        
 
         # confidence
-        conf = torch.where(
-            len_pred == 0, conf_len,
-            torch.where(len_pred == 1, (conf_len * conf_d1).sqrt(),
-                        (conf_len * conf_d1 * conf_d2).pow(1/3))
-        )
+        conf = (conf_d1 * conf_d2).sqrt() 
 
-        return num.tolist(), pot.tolist(), conf.detach().cpu().tolist()
+
+        return num.tolist(), conf.detach().cpu().tolist()
+

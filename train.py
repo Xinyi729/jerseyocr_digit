@@ -21,6 +21,11 @@ def print_memory_usage(batch_num=None):
     print(f"{prefix}System RAM used: {used_gb:.2f}/{total_gb:.2f} GB")
 
 
+
+
+
+
+## delete length
 def train(
         train_pos_img_dir, train_neg_img_dir, train_pos_label_txt,
         valid_pos_img_dir, valid_neg_img_dir, valid_pos_label_txt,
@@ -30,12 +35,11 @@ def train(
         class_balance=False, use_small=True,
         pretrained=None, pretrained_path=None,
         no_amp=False, eval_every=1,
-        w_len=1.0, w_d1=1.0, w_d2=1.0,
+        w_d1=1.0, w_d2=1.0,
         grad_clip=5.0,
         # New loss options:
         label_smoothing=0.0,
-        normalize_active=True,
-        len_head_class_weights=False,   # also compute inverse-freq weights for length head
+        normalize_active=True
 ):
     """
     Full training loop using JerseyMultiHeadLoss.
@@ -64,28 +68,8 @@ def train(
         return_meta=False
     )
 
-    # --- Optional balancing for the loader (WeightedRandomSampler on length) ---
-    counts = None
-    if class_balance:
-        counts = [0, 0, 0]
-        for i in range(len(ds_train)):
-            _, len_id_i, _, _ = ds_train[i]
-            counts[int(len_id_i)] += 1
 
-        inv_freq = [1.0 / max(c, 1) for c in counts]
-        weights = []
-        for i in range(len(ds_train)):
-            _, len_id_i, _, _ = ds_train[i]
-            weights.append(inv_freq[int(len_id_i)])
-
-        sampler = WeightedRandomSampler(
-            weights, num_samples=len(ds_train), replacement=True)
-        train_loader = DataLoader(
-            ds_train, batch_size=batch_size, sampler=sampler,
-            num_workers=workers, pin_memory=True
-        )
-    else:
-        train_loader = DataLoader(
+    train_loader = DataLoader(
             ds_train, batch_size=batch_size, shuffle=True,
             num_workers=workers, pin_memory=True
         )
@@ -103,25 +87,11 @@ def train(
         ckpt = torch.load(pretrained_path, map_location=device)
         model.load_state_dict(ckpt["model"], strict=True)
 
-    # --- Loss ---
-    len_class_weights = None
-    if len_head_class_weights:
-        if counts is None:
-            # compute counts if we didn't already (i.e., when class_balance=False)
-            counts = [0, 0, 0]
-            for i in range(len(ds_train)):
-                _, len_id_i, _, _ = ds_train[i]
-                counts[int(len_id_i)] += 1
-        import numpy as np
-        freq = np.array(counts, dtype=float)
-        inv = 1.0 / np.maximum(freq, 1.0)
-        # normalize to keep average weight ~1.0
-        len_class_weights = torch.tensor(inv / inv.mean(), dtype=torch.float32)
+   
 
     loss_fn = JerseyMultiHeadLoss(
-        w_len=w_len, w_d1=w_d1, w_d2=w_d2,
+        w_d1=w_d1, w_d2=w_d2,
         label_smoothing=label_smoothing,
-        len_class_weights=len_class_weights,
     ).to(device)
 
     # --- Optim & sched ---
@@ -139,20 +109,19 @@ def train(
 
     for epoch in range(1, epochs + 1):
         model.train()
-        running = {"loss": 0.0, "len": 0.0, "d1": 0.0, "d2": 0.0}
+        running = {"loss": 0.0,"d1": 0.0, "d2": 0.0}
 
         pbar = tqdm(train_loader, desc=f"Epoch {epoch}/{epochs}", leave=False)
-        for imgs, len_id, d1, d2 in pbar:
+        for imgs, d1, d2, _ in pbar:
             imgs = imgs.to(device, non_blocking=True)
-            len_id = len_id.to(device, non_blocking=True)
             d1 = d1.to(device, non_blocking=True)
             d2 = d2.to(device, non_blocking=True)
 
             optim.zero_grad(set_to_none=True)
             with torch.cuda.amp.autocast(enabled=(device.type == "cuda" and not no_amp)):
-                len_logits, d1_logits, d2_logits = model(imgs)
+                d1_logits, d2_logits  = model(imgs)
                 loss, comps = loss_fn(
-                    len_logits, d1_logits, d2_logits, len_id, d1, d2)
+                    d1_logits, d2_logits, d1, d2)
 
             scaler.scale(loss).backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
@@ -160,13 +129,11 @@ def train(
             scaler.update()
 
             running["loss"] += float(loss.detach())
-            running["len"] += float(comps["len"])
             running["d1"] += float(comps["d1"])
             running["d2"] += float(comps["d2"])
 
             pbar.set_postfix({
                 "loss": f"{running['loss'] / (pbar.n or 1):.4f}",
-                "len":  f"{running['len'] / (pbar.n or 1):.4f}",
                 "d1":   f"{running['d1'] / (pbar.n or 1):.4f}",
                 "d2":   f"{running['d2'] / (pbar.n or 1):.4f}",
             })
@@ -179,10 +146,10 @@ def train(
 
         print(
             f"[epoch {epoch}/{epochs}] "
-            f"train_loss={running['loss']/len(train_loader):.4f} "
-            f"len={running['len']/len(train_loader):.4f} "
-            f"d1={running['d1']/len(train_loader):.4f} "
-            f"d2={running['d2']/len(train_loader):.4f}"
+            # f"train_loss={running['loss']/len(train_loader):.4f} "
+            # # f"len={running['len']/len(train_loader):.4f} "
+            # f"d1={running['d1']/len(train_loader):.4f} "
+            # f"d2={running['d2']/len(train_loader):.4f}"
         )
 
         # --- Eval ---
@@ -190,7 +157,7 @@ def train(
             model.eval()
             metrics = eval_epoch(model, valid_loader, device)
             print(
-                f"  val_acc_exact={metrics['acc_exact']:.4f} | val_acc_len={metrics['acc_len']:.4f}")
+                f"  val_acc_exact={metrics['acc_exact']:.4f}")
 
             if metrics["acc_exact"] > best_acc:
                 best_acc = metrics["acc_exact"]
@@ -235,7 +202,7 @@ if __name__ == "__main__":
         pretrained_path=None,
         no_amp=False,
         eval_every=1,
-        w_len=1.0, w_d1=1.0, w_d2=1.0,
+        w_d1=1.0, w_d2=1.0,
         grad_clip=5.0,
         label_smoothing=0.0,
         normalize_active=True,

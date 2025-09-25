@@ -3,11 +3,12 @@ import torch.nn as nn
 from torchvision.models import mobilenet_v3_large, MobileNet_V3_Large_Weights, mobilenet_v3_small, MobileNet_V3_Small_Weights
 
 
+# delete length
 class JerseyNetMobileNet(nn.Module):
     def __init__(self,
                  pretrained=True,
                  dropout=0.1,
-                 num_len=3,
+                #  num_len=3,
                  num_digit=11,
                  use_small=False):
         super().__init__()
@@ -29,7 +30,7 @@ class JerseyNetMobileNet(nn.Module):
         # mobilenet_v3_small last channels
         self.feat_bn = nn.BatchNorm1d(feat_dim)
         self.dropout = nn.Dropout(dropout)
-        self.len_head = nn.Linear(feat_dim, num_len)
+        # self.len_head = nn.Linear(feat_dim, num_len)
         self.d1_head = nn.Linear(feat_dim, num_digit)
         self.d2_head = nn.Linear(feat_dim, num_digit)
 
@@ -39,7 +40,8 @@ class JerseyNetMobileNet(nn.Module):
         pooled = self.pool(feats).flatten(1)       # [B, C]
         pooled = self.feat_bn(pooled)
         pooled = self.dropout(pooled)
-        len_logits = self.len_head(pooled)
+        # len_logits = self.len_head(pooled)
         d1_logits = self.d1_head(pooled)
         d2_logits = self.d2_head(pooled)
-        return len_logits, d1_logits, d2_logits
+        # return len_logits, d1_logits, d2_logits
+        return d1_logits, d2_logits
